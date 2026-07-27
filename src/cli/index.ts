@@ -4,6 +4,7 @@ import chalk from "chalk";
 import { rateLimitScanner } from "../scanners/rateLimitScanner";
 import { brokenAuthScanner } from "../scanners/brokenAuthScanner";
 import { dataExposureScanner } from "../scanners/dataExposureScanner";
+import { bolaScanner } from "../scanners/bolaScanner";
 import { ScanTarget, ScanResult, Vulnerability } from "../utils/types";
 
 const program = new Command();
@@ -22,7 +23,7 @@ program
   .option("--verbose", "Show detailed output during scan")
   .action(async (options) => {
     const target: ScanTarget = {
-      baseUrl: options.url.replace(/\/$/, ""), // strip trailing slash
+      baseUrl: options.url.replace(/\/$/, ""),
       timeout: parseInt(options.timeout),
     };
 
@@ -31,8 +32,13 @@ program
     const startTime = Date.now();
     const allVulnerabilities: Vulnerability[] = [];
 
-    // ── Run all scanners ──────────────────────────────────────────────────────
-    const scanners = [rateLimitScanner, brokenAuthScanner, dataExposureScanner];
+    // ── All scanners ──────────────────────────────────────────────────────────
+    const scanners = [
+      rateLimitScanner,
+      brokenAuthScanner,
+      dataExposureScanner,
+      bolaScanner,
+    ];
 
     for (const scanner of scanners) {
       process.stdout.write(chalk.gray(`  ⏳ Running: ${scanner.name} ...`));
@@ -72,7 +78,7 @@ program
       },
     };
 
-    // ── Print summary ─────────────────────────────────────────────────────────
+    // ── Summary ───────────────────────────────────────────────────────────────
     console.log(chalk.bold(`\n── Scan complete (${duration}ms) ──────────────────`));
     console.log(`  Total issues : ${result.summary.total}`);
     if (result.summary.critical) console.log(chalk.red(`  Critical     : ${result.summary.critical}`));
@@ -86,7 +92,6 @@ program
       console.log(chalk.red(`\n  ⚠️  ${result.summary.total} vulnerability(s) found. Run with --verbose for details.\n`));
     }
 
-    // ── Output report ─────────────────────────────────────────────────────────
     if (options.output === "json") {
       console.log(JSON.stringify(result, null, 2));
     }
