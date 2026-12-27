@@ -1,30 +1,33 @@
-// ─── Core domain types for SecureVault ───────────────────────────────────────
-// Every scanner consumes ScanTarget and produces Vulnerability[].
-// The reporter consumes ScanResult.
-
 export type Severity = "critical" | "high" | "medium" | "low" | "info";
 
 export interface ScanTarget {
-  baseUrl: string;          // e.g. "http://localhost:3000"
-  endpoints?: string[];     // optional: specific paths to test
-  headers?: Record<string, string>; // auth tokens etc. for authenticated scans
-  timeout?: number;         // ms per request, default 5000
+  baseUrl: string;
+  endpoints?: string[];
+  headers?: Record<string, string>;
+  timeout?: number;
+}
+
+export interface AiFix {
+  explanation: string; // why this is exploitable, in plain English
+  fix: string;         // concrete steps tailored to the stack
+  code?: string;       // example patch
 }
 
 export interface Vulnerability {
-  id: string;               // e.g. "API1:2023"
-  name: string;             // e.g. "Broken Object Level Authorization"
+  id: string;
+  name: string;
   severity: Severity;
-  endpoint: string;         // which endpoint triggered this
-  description: string;      // what was found
-  evidence: string;         // raw proof: status codes, response snippets
-  remediation: string;      // concrete fix suggestion
+  endpoint: string;
+  description: string;
+  evidence: string;
+  remediation: string;
+  aiFix?: AiFix;       // filled in by src/ai/remediation.ts when --ai is used
 }
 
 export interface ScanResult {
   target: string;
-  scannedAt: string;        // ISO timestamp
-  duration: number;         // ms
+  scannedAt: string;
+  duration: number;
   vulnerabilities: Vulnerability[];
   summary: {
     total: number;
