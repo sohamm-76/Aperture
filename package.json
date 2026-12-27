@@ -4,11 +4,20 @@
   "description": "Developer-first REST API security scanner — OWASP API Top 10 with AI-powered fixes",
   "main": "dist/cli/index.js",
   "bin": { "aperture": "./dist/cli/index.js" },
+  "files": ["dist"],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "dev": "ts-node src/cli/index.ts",
+    "dev": "ts-node --project tsconfig.json src/cli/index.ts",
     "start:api": "ts-node --project vulnerable-api/tsconfig.json vulnerable-api/index.ts"
   },
+  "keywords": ["security", "api", "owasp", "scanner", "cli", "api-security"],
+  "author": "Soham Yeola",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sohamm-76/Aperture.git"
+  },
+  "engines": { "node": ">=18" },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.40.0",
     "axios": "^1.6.0",
