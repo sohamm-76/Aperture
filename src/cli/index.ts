@@ -5,6 +5,7 @@ import { rateLimitScanner } from "../scanners/rateLimitScanner";
 import { brokenAuthScanner } from "../scanners/brokenAuthScanner";
 import { dataExposureScanner } from "../scanners/dataExposureScanner";
 import { bolaScanner } from "../scanners/bolaScanner";
+import { addAiRemediation } from "../ai/remediation";
 import { ScanTarget, ScanResult, Vulnerability } from "../utils/types";
 
 const program = new Command();
@@ -21,6 +22,8 @@ program
   .option("-o, --output <format>", "Report format: json | html", "json")
   .option("-t, --timeout <ms>", "Request timeout in ms", "5000")
   .option("--verbose", "Show detailed output during scan")
+  .option("--ai", "Generate AI-powered fix suggestions (needs ANTHROPIC_API_KEY)")
+  .option("--stack <name>", "Your tech stack, so AI fixes match it (e.g. express, fastapi)", "unspecified")
   .action(async (options) => {
     const target: ScanTarget = {
       baseUrl: options.url.replace(/\/$/, ""),
@@ -61,13 +64,33 @@ program
       }
     }
 
+    // ── Optional AI remediation ───────────────────────────────────────────────
+    let finalVulns = allVulnerabilities;
+    if (options.ai && allVulnerabilities.length > 0) {
+      process.stdout.write(chalk.gray("\n  🤖 Generating AI fix suggestions ..."));
+      const { vulns, error } = await addAiRemediation(allVulnerabilities, { stack: options.stack });
+      finalVulns = vulns;
+      if (error) {
+        console.log(chalk.yellow(` skipped\n     ${error}`));
+      } else {
+        console.log(chalk.green(" ✓ done"));
+        for (const v of finalVulns) {
+          if (!v.aiFix) continue;
+          console.log(chalk.cyan(`\n    🤖 ${v.name} — ${new URL(v.endpoint.replace("{id}", "1")).pathname}`));
+          console.log(chalk.gray(`    Why : ${v.aiFix.explanation}`));
+          console.log(chalk.gray(`    Fix : ${v.aiFix.fix}`));
+          if (v.aiFix.code) console.log(chalk.gray(v.aiFix.code.split("\n").map(l => "      " + l).join("\n")));
+        }
+      }
+    }
+
     // ── Build result ──────────────────────────────────────────────────────────
     const duration = Date.now() - startTime;
     const result: ScanResult = {
       target: target.baseUrl,
       scannedAt: new Date().toISOString(),
       duration,
-      vulnerabilities: allVulnerabilities,
+      vulnerabilities: finalVulns,
       summary: {
         total:    allVulnerabilities.length,
         critical: allVulnerabilities.filter(v => v.severity === "critical").length,
