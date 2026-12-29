@@ -1,12 +1,11 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { AiFix, Vulnerability } from "../utils/types";
-
-const DEFAULT_MODEL = "claude-sonnet-5-6";
+import { resolveProvider } from "./providers";
 const MAX_EVIDENCE_CHARS = 300;
 
 export interface RemediationOptions {
   stack?: string;   // e.g. "express", "fastapi", "spring boot"
   model?: string;   // override via --model or APERTURE_MODEL
+  provider?: string; // "gemini" | "anthropic" (auto-detected if omitted)
 }
 
 // ─── Redaction ────────────────────────────────────────────────────────────────
@@ -85,33 +84,24 @@ export function parseSuggestions(raw: string): Map<number, AiFix> {
 export async function addAiRemediation(
   vulns: Vulnerability[],
   opts: RemediationOptions = {}
-): Promise<{ vulns: Vulnerability[]; error?: string }> {
+): Promise<{ vulns: Vulnerability[]; error?: string; providerName?: string }> {
   if (vulns.length === 0) return { vulns };
 
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return { vulns, error: "ANTHROPIC_API_KEY is not set — skipping AI suggestions." };
-  }
+  const { provider, error } = resolveProvider(opts.provider);
+  if (!provider) return { vulns, error };
 
   try {
-    const client = new Anthropic(); // reads ANTHROPIC_API_KEY from env
-    const message = await client.messages.create({
-      model: opts.model ?? process.env.APERTURE_MODEL ?? DEFAULT_MODEL,
-      max_tokens: 4000,
-      system: SYSTEM_PROMPT,
-      messages: [
-        { role: "user", content: buildUserPrompt(vulns, opts.stack ?? "unspecified") },
-      ],
-    });
-
-    const text = message.content
-      .filter((b): b is Anthropic.TextBlock => b.type === "text")
-      .map(b => b.text)
-      .join("");
+    const model = opts.model ?? process.env.APERTURE_MODEL ?? provider.defaultModel;
+    const text = await provider.generate(
+      SYSTEM_PROMPT,
+      buildUserPrompt(vulns, opts.stack ?? "unspecified"),
+      model
+    );
 
     const suggestions = parseSuggestions(text);
-
     return {
       vulns: vulns.map((v, i) => ({ ...v, aiFix: suggestions.get(i) })),
+      providerName: `${provider.name} (${model})`,
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
