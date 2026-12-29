@@ -1,5 +1,23 @@
 import { LlmProvider } from "./types";
 
+// Ask Google which models this key can call. Best-effort: never throws.
+// Only text-capable "flash" models are suggested (fast + cheap + free-tier friendly).
+async function listUsableModels(ai: { models: { list: () => Promise<AsyncIterable<{ name?: string; supportedActions?: string[] }>> } }): Promise<string[]> {
+  try {
+    const found: string[] = [];
+    for await (const m of await ai.models.list()) {
+      const name = (m.name ?? "").replace(/^models\//, "");
+      if (m.supportedActions?.includes("generateContent") && /flash/i.test(name) && !/image|tts|live|audio|embed/i.test(name)) {
+        found.push(name);
+      }
+      if (found.length >= 6) break;
+    }
+    return found;
+  } catch {
+    return [];
+  }
+}
+
 // baseUrl is optional: useful behind a proxy, and lets tests use a fake server.
 export function geminiProvider(apiKey: string, baseUrl?: string): LlmProvider {
   return {
@@ -32,9 +50,13 @@ export function geminiProvider(apiKey: string, baseUrl?: string): LlmProvider {
           throw new Error("Gemini free-tier rate limit hit — wait a minute and retry.");
         }
         if (/404|not found|not supported/i.test(msg)) {
+          const usable = await listUsableModels(ai);
+          const hint = usable.length
+            ? `Models your key can use: ${usable.join(", ")}. `
+            : "";
           throw new Error(
-            `Model "${model}" is not available. Pick one from https://aistudio.google.com ` +
-            `and run with --model <name> or set APERTURE_MODEL.`
+            `Model "${model}" is not available. ${hint}` +
+            `Run with --model <name> or set APERTURE_MODEL. (Google said: ${msg.slice(0, 160)})`
           );
         }
         if (/API key|401|403|PERMISSION_DENIED/i.test(msg)) {
