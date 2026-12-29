@@ -24,7 +24,7 @@ export function geminiProvider(apiKey: string, baseUrl?: string): LlmProvider {
     name: "gemini",
     // Model names change often. Override with --model or APERTURE_MODEL
     // (see the model list in https://aistudio.google.com).
-    defaultModel: "gemini-2.5-flash",
+    defaultModel: "gemini-3.5-flash-lite",
 
     async generate(system, user, model) {
       const { GoogleGenAI } = await import("@google/genai");
