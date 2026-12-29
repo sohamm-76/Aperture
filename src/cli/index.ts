@@ -22,7 +22,9 @@ program
   .option("-o, --output <format>", "Report format: json | html", "json")
   .option("-t, --timeout <ms>", "Request timeout in ms", "5000")
   .option("--verbose", "Show detailed output during scan")
-  .option("--ai", "Generate AI-powered fix suggestions (needs ANTHROPIC_API_KEY)")
+  .option("--ai", "Generate AI-powered fix suggestions (needs GEMINI_API_KEY or ANTHROPIC_API_KEY)")
+  .option("--provider <name>", "AI provider: gemini | anthropic (auto-detected from your env keys)")
+  .option("--model <id>", "Override the AI model (or set APERTURE_MODEL)")
   .option("--stack <name>", "Your tech stack, so AI fixes match it (e.g. express, fastapi)", "unspecified")
   .action(async (options) => {
     const target: ScanTarget = {
@@ -68,12 +70,16 @@ program
     let finalVulns = allVulnerabilities;
     if (options.ai && allVulnerabilities.length > 0) {
       process.stdout.write(chalk.gray("\n  🤖 Generating AI fix suggestions ..."));
-      const { vulns, error } = await addAiRemediation(allVulnerabilities, { stack: options.stack });
+      const { vulns, error, providerName } = await addAiRemediation(allVulnerabilities, {
+        stack: options.stack,
+        provider: options.provider,
+        model: options.model,
+      });
       finalVulns = vulns;
       if (error) {
         console.log(chalk.yellow(` skipped\n     ${error}`));
       } else {
-        console.log(chalk.green(" ✓ done"));
+        console.log(chalk.green(` ✓ done via ${providerName}`));
         for (const v of finalVulns) {
           if (!v.aiFix) continue;
           console.log(chalk.cyan(`\n    🤖 ${v.name} — ${new URL(v.endpoint.replace("{id}", "1")).pathname}`));
