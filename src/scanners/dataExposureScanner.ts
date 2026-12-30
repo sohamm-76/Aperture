@@ -104,7 +104,7 @@ export const dataExposureScanner: Scanner = {
 
         if (hasStackTrace) {
           vulnerabilities.push({
-            id: "API3:2023",
+            id: "API8:2023",
             name: "Security Misconfiguration — Stack Trace Exposed",
             severity: "medium",
             endpoint: url,
@@ -128,7 +128,7 @@ export const dataExposureScanner: Scanner = {
         if (exposedPath) {
           const match = bodyStr.match(exposedPath);
           vulnerabilities.push({
-            id: "API3:2023",
+            id: "API8:2023",
             name: "Security Misconfiguration — Internal Path Exposed",
             severity: "medium",
             endpoint: url,
